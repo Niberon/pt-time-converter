@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>太平洋時間 変換ツール</title>
+  <meta name="description" content="太平洋時間（PST / PDT）とあなたの地域を入力して現地時間へ変換するシンプルなツールです。" />
+  <meta property="og:title" content="太平洋時間 変換ツール" />
+  <meta property="og:description" content="太平洋時間（PST / PDT）とあなたの地域を入力して現地時間へ変換します。" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230969da'/%3E%3Cpath d='M16 7v10l6 4' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="mode-setup">
+  <!-- =========================================================
+       Phase 0: 意図的に地味・凡庸で分かりやすい事務的入力画面
+       ========================================================= -->
+  <main id="setup-screen" class="setup-screen" aria-label="太平洋時間 変換フォーム">
+    <div id="setup-card" class="setup-card">
+      <!-- Phase 1 異変の溜め用ネオン亀裂オーバーレイ（通常は完全非表示） -->
+      <svg id="crack-overlay" class="crack-overlay" viewBox="0 0 440 520" preserveAspectRatio="none" aria-hidden="true">
+        <path class="crack-line crack-red" d="M220 260 L180 190 L130 140 L70 60 M220 260 L150 280 L60 310 L0 360" />
+        <path class="crack-line crack-blue" d="M220 260 L270 185 L340 120 L420 40 M220 260 L295 295 L380 340 L440 410" />
+        <path class="crack-line crack-gold" d="M220 260 L215 150 L235 0 M220 260 L230 370 L205 520" />
+      </svg>
+
+      <header class="setup-header">
+        <h1 class="setup-title">太平洋時間 変換ツール</h1>
+        <p class="setup-subtitle">太平洋時間（PST / PDT）とあなたの地域を入力して「決定」を押してください。</p>
+      </header>
+
+      <form id="convert-form" class="setup-form" novalidate>
+        <!-- 1. 太平洋時間（変換元） -->
+        <fieldset class="form-section">
+          <legend class="section-label">1. 太平洋時間（変換元）</legend>
+          <p id="current-pt-text" class="helper-line">現在の太平洋時間：読み込み中...</p>
+
+          <div class="field-row">
+            <label for="pt-date" class="field-label">日付</label>
+            <input id="pt-date" name="ptDate" type="date" class="text-input" required />
+          </div>
+
+          <div class="field-row">
+            <div class="time-label-row">
+              <span class="field-label">時刻</span>
+              <div class="format-toggle" role="radiogroup" aria-label="時刻の表記形式">
+                <label class="radio-inline">
+                  <input type="radio" name="timeFormat" value="12h" checked />
+                  <span>AM / PM</span>
+                </label>
+                <label class="radio-inline">
+                  <input type="radio" name="timeFormat" value="24h" />
+                  <span>24時間</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="time-inputs">
+              <select id="pt-ampm" class="select-input select-ampm" aria-label="午前または午後">
+                <option value="AM">AM（午前）</option>
+                <option value="PM">PM（午後）</option>
+              </select>
+              <select id="pt-hour" class="select-input select-num" aria-label="時"></select>
+              <span class="time-colon">:</span>
+              <select id="pt-minute" class="select-input select-num" aria-label="分"></select>
+            </div>
+            <p id="time-hint-text" class="helper-line"></p>
+          </div>
+
+          <p id="dst-status-text" class="dst-status-line"></p>
+        </fieldset>
+
+        <!-- 2. あなたの地域（変換先） -->
+        <fieldset class="form-section">
+          <legend class="section-label">2. あなたの地域（変換先）</legend>
+          <div class="field-row">
+            <label for="region-search" class="field-label">地域を検索・選択</label>
+            <input
+              id="region-search"
+              type="search"
+              class="text-input"
+              placeholder="都市名・国名で絞り込み（例：東京、ロンドン、ハワイ）"
+              autocomplete="off"
+            />
+            <select id="region-select" name="region" class="select-input select-full" aria-label="変換先の地域"></select>
+          </div>
+        </fieldset>
+
+        <!-- 3. 夏時間詳細設定（折りたたみ） -->
+        <details id="dst-details" class="dst-details">
+          <summary class="dst-summary">詳細設定（夏時間の手動切替）</summary>
+          <div class="dst-options" role="radiogroup" aria-label="夏時間の設定">
+            <label class="radio-block">
+              <input type="radio" name="dstMode" value="auto" checked />
+              <span>自動判定（日付から PST / PDT を自動切替）</span>
+            </label>
+            <label class="radio-block">
+              <input type="radio" name="dstMode" value="pst" />
+              <span>太平洋標準時（PST / UTC-8）に固定</span>
+            </label>
+            <label class="radio-block">
+              <input type="radio" name="dstMode" value="pdt" />
+              <span>太平洋夏時間（PDT / UTC-7）に固定</span>
+            </label>
+            <p class="dst-note">※夏時間中でも英語の告知では慣用的に「PST」と書かれることがあります。迷う場合は自動判定を推奨します。</p>
+          </div>
+        </details>
+
+        <!-- 4. 決定ボタン -->
+        <button id="submit-btn" type="submit" class="submit-btn">決定</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       Phase 1〜5: 全地球ド派手ポップ祝祭ステージ
+       ========================================================= -->
+  <section id="celebration-stage" class="celebration-stage hidden" aria-live="polite">
+    <!-- Layer 1 (z: 1): 宇宙ポップ背景＋ゴールド＆マゼンタ回転サンバースト -->
+    <div class="space-bg" aria-hidden="true">
+      <div id="sunburst" class="sunburst"></div>
+      <div class="starfield"></div>
+    </div>
+
+    <!-- Layer 2 (z: 5): Viewport 固定 3D WebGL 2 地球儀キャンバス -->
+    <canvas id="globe-canvas" class="globe-canvas" aria-label="3D地球儀"></canvas>
+
+    <!-- Layer 3 (z: 10): 2D 祝祭パーティクル（紙吹雪・星・衝撃波） -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <!-- 多言語祝福コール帯（外周安全帯域、スマホは上帯のみ） -->
+    <div id="ticker-top" class="ticker-bar ticker-top hidden" aria-hidden="true">
+      <div id="ticker-top-track" class="ticker-track"></div>
+    </div>
+    <div id="ticker-bottom" class="ticker-bar ticker-bottom hidden" aria-hidden="true">
+      <div id="ticker-bottom-track" class="ticker-track ticker-reverse"></div>
+    </div>
+
+    <!-- 右上常設コントロール（Phase 1 開始 0.0s から即表示） -->
+    <div id="top-controls" class="top-controls">
+      <button id="motion-btn" type="button" class="ctrl-chip hidden" title="演出モードを切り替え">控えめ解除</button>
+      <button id="skip-btn" type="button" class="ctrl-chip hidden">スキップ</button>
+      <button id="mute-btn" type="button" class="ctrl-chip" title="音声のオン・オフ (Mキー)">🔊 音 ON</button>
+    </div>
+
+    <!-- Phase 2: 太平洋時間バッジ & PDT 浮遊タグ -->
+    <div id="pt-badge" class="phase-badge hidden"></div>
+    <div id="pdt-float-tag" class="pdt-float-tag hidden">⚡ PDT 夏時間 (UTC-7)</div>
+
+    <!-- Phase 3: 日付跨ぎ突破ゲートバナー -->
+    <div id="gate-banner" class="gate-banner hidden"></div>
+
+    <!-- Phase 4: 時差エネルギー蓄積バナー -->
+    <div id="diff-banner" class="diff-banner hidden">
+      <div class="diff-kicker">TIME DIFFERENCE</div>
+      <div id="diff-main" class="diff-main"></div>
+      <div id="diff-sub" class="diff-sub"></div>
+    </div>
+
+    <!-- Phase 4→5 0.2s 静寂光収束フラッシュ点 -->
+    <div id="converge-flash" class="converge-flash hidden" aria-hidden="true"></div>
+
+    <!-- 地球ステージ上の着弾都市タグ＆フィーバーカウンター -->
+    <div id="globe-overlay" class="globe-overlay hidden">
+      <div id="globe-interact-area" class="globe-interact-area" title="ドラッグで地球儀を回転・クリックで祝福アンコール！">
+        <div id="wave-tags" class="wave-tags" aria-hidden="true"></div>
+        <div id="fever-counter" class="fever-counter hidden"></div>
+        <div id="globe-hint" class="globe-hint hidden">🌍 ドラッグで回転 ／ タップで祝福アンコール！</div>
+      </div>
+    </div>
+
+    <!-- Layer 4 (z: 20): Phase 5 クライマックス・時刻聖域（Hero Stage） -->
+    <div id="hero-zone" class="hero-zone hidden">
+      <div class="hero-stack">
+        <!-- 独立ポップリボン：時間帯別ネガティブ強制全肯定コピー -->
+        <div id="affirmation-ribbon" class="affirmation-ribbon"></div>
+
+        <!-- 厳格 3 段構成・高コントラスト時刻聖域プレート（19.62:1） -->
+        <div class="hero-plate" role="region" aria-label="換算結果">
+          <!-- 1段目：導入＋大型日付・時間帯ピル -->
+          <div class="plate-row-1">
+            <div id="hero-intro" class="hero-intro"></div>
+            <div id="hero-date-pill" class="hero-date-pill"></div>
+          </div>
+
+          <!-- 2段目：超特大メイン時刻＋「です！」 -->
+          <div class="plate-row-2">
+            <span id="hero-time-main" class="hero-time-main">03:00</span>
+            <span class="hero-time-suffix">です！</span>
+          </div>
+
+          <!-- 3段目：補助読み 1 行のみ -->
+          <div id="hero-time-sub" class="hero-time-sub"></div>
+        </div>
+
+        <!-- プレート外：下部サマリー・カウントダウン・操作帯 -->
+        <div class="hero-footer">
+          <div id="summary-line" class="summary-line"></div>
+          <div id="boundary-note-line" class="boundary-note-line hidden"></div>
+          <div id="countdown-line" class="countdown-line"></div>
+
+          <div class="action-bar">
+            <button id="btn-save-png" type="button" class="action-btn action-btn-primary">🖼 祝賀画像を保存</button>
+            <button id="btn-replay" type="button" class="action-btn">🔁 リプレイ</button>
+            <button id="btn-back" type="button" class="action-btn">↩ 別時刻を換算</button>
+            <button id="btn-copy" type="button" class="action-btn">📋 結果をコピー</button>
+          </div>
+          <div id="action-toast" class="action-toast" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
